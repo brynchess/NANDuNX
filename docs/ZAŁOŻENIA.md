@@ -25,7 +25,7 @@ Out of the initial Linux scope: obtaining keys, unrelated console-data modificat
 
 ## Windows direction and current limits
 
-The proposed first Windows release targets Windows 11 x64 with all three Tauri desktop operations, one EXE elevated by system UAC, and an NSIS installer. GPT/FAT/AES-XTS and the frontend remain shared. Win32 needs its own device-safety backend; Linux mountinfo and `fs2` locking are not substitutes. Windows is GUI only: no Windows Web UI, headless package, or service. Tauri renders the shared frontend locally without a NANDuNX HTTP server.
+The proposed first Windows release targets Windows 11 x64 with all three Tauri desktop operations, one EXE elevated by system UAC, and an NSIS installer. GPT/FAT/AES-XTS and the frontend remain shared. Win32 needs its own device-safety backend; Linux mountinfo and `fs2` locking are not substitutes. Windows release builds use the Windows GUI subsystem to avoid opening an extra console window; debug builds keep the console for development diagnostics. Windows is GUI only: no Windows Web UI, headless package, or service. Tauri renders the shared frontend locally without a NANDuNX HTTP server.
 
 The initial Windows device profile requires 512 B logical sectors. It excludes 4Kn, BOOT0/BOOT1 writes, Windows 10, and ARM64. Native GitHub Windows runners must build without real backups, keys, or access to user devices. See [WINDOWS.md](WINDOWS.md) for the design and [ROADMAP.md](../ROADMAP.md) for the sole current stage status.
 

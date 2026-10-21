@@ -35,6 +35,8 @@ The interface defaults to English and includes Polish as a selectable, remembere
 
 The Web UI uploads selected files to a private session directory on the machine running NANDuNX. The desktop edition uses files in their existing locations. Do not put backups or keysets in the project directory, and use only data and devices you are authorized to access.
 
+Windows release builds open only the GUI, without an additional console window. Debug builds retain the console for development diagnostics.
+
 ## License and further information
 
 NANDuNX is available under **GNU GPL version 3 or later**; see [LICENSE](LICENSE).
