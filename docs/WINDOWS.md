@@ -39,6 +39,26 @@ The current W5 test model is one `nandunx-desktop.exe` with `requireAdministrato
 
 ## Write barrier and recovery
 
+### Restore to an uninitialized target (v0.2.4)
+
+Restore and restore+expand accept an identified target without an existing GPT
+(including a Windows RAW layout). No initialization or formatting step is added:
+the existing restore transaction copies and verifies the backup, then commits
+its metadata in the documented order. In-place expansion still parses and
+validates the target GPT and encrypted USER before authorizing writes.
+
+PnP instance ID and storage serial remain mandatory. The optional GPT GUID is
+content metadata: its value or absence must remain unchanged between selection,
+preflight and protected opening. Unreadable/unknown layouts, dynamic disks,
+RAID/Storage Spaces, unsupported geometry and unsafe volume/source mappings
+remain rejected. A zero-partition layout query needs only its fixed header;
+truncated partition entries must still fail validation.
+
+Recovery is unchanged: keep an independent backup, cancel at safe boundaries,
+and inspect the reported phase before retrying after interruption. No formatting
+or automatic repair occurs during preflight. Physical empty-chip validation is
+pending; synthetic tests do not certify a reader.
+
 Before adding Windows writing, [TRANSAKCJA_ZAPISU.md](TRANSAKCJA_ZAPISU.md) was expanded with the Win32 handle lifecycle, `CreateFileW` flags, locks, flush, and recovery. W1 tested exclusive RAW and a volume lock on disposable VHDX; actual reader behavior still needs hardware validation. No stage may skip these checks:
 
 1. Enumerate read-only. Reject system/boot/pagefile disks, unsupported geometry, and ambiguous devices. Missing permissions or unreadable dependencies mean refusal.

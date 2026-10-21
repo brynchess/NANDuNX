@@ -40,8 +40,8 @@ use windows_sys::Win32::{
             GET_LENGTH_INFORMATION, GUID_DEVINTERFACE_DISK, IOCTL_DISK_GET_DRIVE_LAYOUT_EX,
             IOCTL_DISK_GET_LENGTH_INFO, IOCTL_DISK_IS_WRITABLE, IOCTL_STORAGE_GET_DEVICE_NUMBER,
             IOCTL_STORAGE_QUERY_PROPERTY, PARTITION_INFORMATION_EX, PARTITION_STYLE_GPT,
-            PARTITION_STYLE_MBR, STORAGE_ACCESS_ALIGNMENT_DESCRIPTOR, STORAGE_DEVICE_DESCRIPTOR,
-            STORAGE_DEVICE_NUMBER, STORAGE_PROPERTY_QUERY,
+            PARTITION_STYLE_MBR, PARTITION_STYLE_RAW, STORAGE_ACCESS_ALIGNMENT_DESCRIPTOR,
+            STORAGE_DEVICE_DESCRIPTOR, STORAGE_DEVICE_NUMBER, STORAGE_PROPERTY_QUERY,
         },
         Registry::{RegGetValueW, HKEY_LOCAL_MACHINE, RRF_RT_REG_MULTI_SZ},
         SystemInformation::GetWindowsDirectoryW,
@@ -261,11 +261,28 @@ fn descriptor_string(bytes: &[u8], offset: u32) -> String {
 fn partition_layout(file: &File) -> io::Result<(Option<[u8; 16]>, bool)> {
     let mut bytes = vec![0u8; 64 * 1024];
     let len = ioctl(file, IOCTL_DISK_GET_DRIVE_LAYOUT_EX, &[], &mut bytes)?;
-    let header: DRIVE_LAYOUT_INFORMATION_EX = read_struct(&bytes[..len])?;
-    let count = header.PartitionCount as usize;
+    parse_partition_layout(&bytes[..len])
+}
+
+fn parse_partition_layout(bytes: &[u8]) -> io::Result<(Option<[u8; 16]>, bool)> {
     let offset = std::mem::offset_of!(DRIVE_LAYOUT_INFORMATION_EX, PartitionEntry);
+    if bytes.len() < offset {
+        return Err(io::Error::from(io::ErrorKind::InvalidData));
+    }
+    // PartitionEntry is a variable-length array. A zero-partition RAW disk
+    // can return only the fixed header, without even one partition entry.
+    let mut header_bytes = vec![0u8; size_of::<DRIVE_LAYOUT_INFORMATION_EX>()];
+    header_bytes[..offset].copy_from_slice(&bytes[..offset]);
+    let header: DRIVE_LAYOUT_INFORMATION_EX = read_struct(&header_bytes)?;
+    let count = header.PartitionCount as usize;
     let entry_len = size_of::<PARTITION_INFORMATION_EX>();
-    if count > 1024 || len < offset + count * entry_len {
+    if !matches!(
+        header.PartitionStyle as i32,
+        PARTITION_STYLE_RAW | PARTITION_STYLE_MBR | PARTITION_STYLE_GPT
+    ) || (header.PartitionStyle == PARTITION_STYLE_RAW as u32 && count != 0)
+        || count > 1024
+        || bytes.len() < offset + count * entry_len
+    {
         return Err(io::Error::from(io::ErrorKind::InvalidData));
     }
     let disk_id = if header.PartitionStyle == PARTITION_STYLE_GPT as u32 {
@@ -560,10 +577,10 @@ fn validate_snapshot(
     {
         return Err(WindowsPreflightError::Changed);
     }
-    if current.pnp_instance_id.is_empty()
-        || current.serial_number.is_empty()
-        || current.gpt_disk_id.is_none_or(|id| id == [0; 16])
-    {
+    // GPT identifies contents, not hardware. Restore supplies GPT from the
+    // backup; in-place expansion validates the existing GPT separately.
+    // Its optional value is still compared above to detect layout changes.
+    if current.pnp_instance_id.is_empty() || current.serial_number.is_empty() {
         return Err(WindowsPreflightError::MissingIdentity);
     }
     if current.device.is_read_only {
@@ -719,8 +736,8 @@ fn verify_direct_handle(file: &File, expected: &WindowsDiskSnapshot) -> io::Resu
 }
 
 /// Rechecks every source and the target, then locks every target volume before
-/// dismounting any of them. A disk with no visible volume has no equivalent
-/// protection here and is refused. The direct handle is never exposed.
+/// dismounting any of them. A disk with no visible volume requires the
+/// exclusive physical-handle probe. The direct handle is never exposed.
 pub fn protect_windows_disk(
     selected: &WindowsDiskSnapshot,
     source_paths: &[PathBuf],
@@ -939,6 +956,108 @@ mod tests {
             dynamic_disk: Some(false),
             volumes: vec![],
         }
+    }
+
+    #[test]
+    fn layout_parser_accepts_empty_raw_and_rejects_incomplete_or_unknown_layouts() {
+        let offset = std::mem::offset_of!(DRIVE_LAYOUT_INFORMATION_EX, PartitionEntry);
+        let mut bytes = vec![0u8; offset];
+        bytes[..4].copy_from_slice(&(PARTITION_STYLE_RAW as u32).to_ne_bytes());
+        assert_eq!(parse_partition_layout(&bytes).unwrap(), (None, false));
+        assert!(parse_partition_layout(&bytes[..offset - 1]).is_err());
+        bytes[4..8].copy_from_slice(&1u32.to_ne_bytes());
+        assert!(parse_partition_layout(&bytes).is_err());
+        bytes[..4].copy_from_slice(&(PARTITION_STYLE_GPT as u32).to_ne_bytes());
+        assert!(parse_partition_layout(&bytes).is_err());
+        bytes[4..8].fill(0);
+        assert_eq!(
+            parse_partition_layout(&bytes).unwrap(),
+            (Some([0; 16]), false)
+        );
+        bytes[..4].copy_from_slice(&99u32.to_ne_bytes());
+        assert!(parse_partition_layout(&bytes).is_err());
+    }
+
+    #[test]
+    fn blank_target_keeps_hardware_identity_and_all_safety_barriers() {
+        let mut selected = snapshot();
+        selected.gpt_disk_id = None;
+        let map = BTreeMap::from([("system".into(), BTreeSet::from([0]))]);
+        assert_eq!(
+            validate_snapshot(&selected, &selected, &map, &[], "system", &[]),
+            Ok(())
+        );
+        selected.gpt_disk_id = Some([0; 16]);
+        assert_eq!(
+            validate_snapshot(&selected, &selected, &map, &[], "system", &[]),
+            Ok(())
+        );
+        selected.gpt_disk_id = None;
+        let mut current = selected.clone();
+        current.gpt_disk_id = Some([1; 16]);
+        assert_eq!(
+            validate_snapshot(&selected, &current, &map, &[], "system", &[]),
+            Err(WindowsPreflightError::Changed)
+        );
+        current = selected.clone();
+        current.pnp_instance_id.clear();
+        assert_eq!(
+            validate_snapshot(&current, &current, &map, &[], "system", &[]),
+            Err(WindowsPreflightError::MissingIdentity)
+        );
+        current = selected.clone();
+        current.serial_number.clear();
+        assert_eq!(
+            validate_snapshot(&current, &current, &map, &[], "system", &[]),
+            Err(WindowsPreflightError::MissingIdentity)
+        );
+        current = selected.clone();
+        current.dynamic_disk = None;
+        assert_eq!(
+            validate_snapshot(&current, &current, &map, &[], "system", &[]),
+            Err(WindowsPreflightError::UnsupportedDiskLayout)
+        );
+        current.dynamic_disk = Some(true);
+        assert_eq!(
+            validate_snapshot(&current, &current, &map, &[], "system", &[]),
+            Err(WindowsPreflightError::UnsupportedDiskLayout)
+        );
+        current = selected.clone();
+        current.device.is_read_only = true;
+        assert_eq!(
+            validate_snapshot(&current, &current, &map, &[], "system", &[]),
+            Err(WindowsPreflightError::TargetReadOnly)
+        );
+        let map = BTreeMap::from([
+            ("system".into(), BTreeSet::from([0])),
+            ("target".into(), BTreeSet::from([7])),
+        ]);
+        assert_eq!(
+            validate_snapshot(&selected, &selected, &map, &[], "target", &[]),
+            Err(WindowsPreflightError::SystemDisk)
+        );
+        assert_eq!(
+            validate_snapshot(
+                &selected,
+                &selected,
+                &map,
+                &[],
+                "system",
+                &["target".into()]
+            ),
+            Err(WindowsPreflightError::PagefileDisk)
+        );
+        assert_eq!(
+            validate_snapshot(
+                &selected,
+                &selected,
+                &map,
+                &["target".into()],
+                "system",
+                &[]
+            ),
+            Err(WindowsPreflightError::SourceOnTarget)
+        );
     }
 
     #[test]

@@ -6730,6 +6730,24 @@ mod tests {
     }
 
     #[test]
+    fn in_place_resize_rejects_blank_target_without_changing_it() {
+        let mut blank = tempfile::tempfile().unwrap();
+        blank.set_len(10_000 * 512).unwrap();
+        let keyset = parse_bis_keyset(TEST_USER_KEYSET).unwrap();
+        assert!(matches!(
+            build_fixture_resize_plan(&mut blank, 10_000, keyset.user_key().unwrap()),
+            Err(RestoreResizeFixtureError::Inspection(
+                InspectionError::InvalidGpt(_)
+            ))
+        ));
+        blank.rewind().unwrap();
+        let mut bytes = Vec::new();
+        blank.read_to_end(&mut bytes).unwrap();
+        assert_eq!(bytes.len(), 10_000 * 512);
+        assert!(bytes.iter().all(|byte| *byte == 0));
+    }
+
+    #[test]
     fn complete_resize_plan_can_be_built_from_source_before_target_write() {
         let source_file = raw_nand_fixture();
         let source = ImageReader::open(source_file.path()).unwrap();

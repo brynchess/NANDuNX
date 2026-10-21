@@ -90,3 +90,5 @@ The compatible profile is AES-128-XTS with 16 KiB partition-relative units. The 
 - Windows W4/W5 implementation trials use synthetic files and disposable VHDX. A physical eMMC reader needs separate checks of identity, exclusive RAW protection, and I/O durability. One VHDX result does not establish reader compatibility.
 
 Initial acceptance criteria: after expansion, all files in a test image remain readable with matching data hashes; `USER` reaches the largest valid size and both GPT copies are valid; wrong keys, invalid FAT/GPT, insufficient target capacity, or lack of permission stop before writes; interruption at every pre-commit stage leaves the old active layout mountable.
+
+Windows v0.2.4: restore and restore+expand no longer require an existing target GPT GUID. PnP and serial remain mandatory hardware identifiers; the optional GPT GUID is compared for changes. Readable zero-partition RAW layouts are accepted without formatting; unreadable/unknown layouts remain rejected. In-place expansion still validates existing GPT and encrypted USER before writing. Physical blank-chip acceptance remains in W7.

@@ -14,6 +14,8 @@ NANDuNX helps restore your own Nintendo Switch NAND backup to a larger storage d
 
 NANDuNX accepts a single RAWNAND file or a split backup. It also recognizes an explicit FULL NAND image containing BOOT0, BOOT1, then RAWNAND. NANDuNX does not write BOOT0 or BOOT1 to the device; restore them separately with Hekate when needed.
 
+Windows restore and restore+expand accept an uninitialized target without GPT; do not initialize or format it first. The backup supplies the partition layout. The adapter must still expose a PnP identity and serial number, and Windows must report a readable basic disk layout. In-place expansion requires valid GPT and USER data already on the target.
+
 ## Before writing
 
 1. Keep an independent backup and check that you selected the intended device. Writing replaces its existing contents.

@@ -20,6 +20,8 @@ This document is the sole source of truth for project status, stage order, and h
 - Core restore and restore+resize writers run asynchronously through both adapters, repeating preflight, requiring the full target path, reporting progress, and allowing cancellation before final primary boot-sector commit. Expansion relocates `USER` with AES-128-XTS/BIS Key 2. BOOT0/BOOT1 writes remain outside the writer.
 - Desktop repeats full preflight and authorization before writing, sends progress/status/cancellation over IPC, and blocks concurrent operations or window closure during preparation and writing. Plain restore without a keyset correctly omits FAT32 metadata from its report.
 
+- v0.2.4 corrects Windows restore preflight for targets without GPT and parses zero-partition RAW layout headers. PnP/serial, layout readability, source/system/pagefile isolation and exclusive protection remain required; in-place expansion still validates existing GPT/USER. Physical blank-chip acceptance remains part of W7.
+
 ## Desktop validation and Windows support
 
 - [x] Connect all three Tauri modes to the same authorization and engine as Web.
