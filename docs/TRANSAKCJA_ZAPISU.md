@@ -38,7 +38,7 @@ Each required phase ends with a durability flush (`sync_all`) before the next be
 
 ## Cancellation and recovery
 
-Cancellation is checked between copy blocks and before each phase. Before the primary FAT32 boot-sector commit, a cancellation or error preserves the old active primary boot sector. Once primary GPT is written, backup metadata may already describe the new range, while the old primary boot sector still describes the old FAT32 geometry and first FAT. Already copied or relocated payload is not rolled back, and backup metadata need not agree before commit.
+Cancellation is checked between copy blocks and before each phase. The rest of this section describes restore and restore+resize, where the source backup allows starting again; in-place expansion has its own recovery, described below. Before the primary FAT32 boot-sector commit, a cancellation or error preserves the old active primary boot sector. Once primary GPT is written, backup metadata may already describe the new range, while the old primary boot sector still describes the old FAT32 geometry and first FAT. Already copied or relocated payload is not rolled back, and backup metadata need not agree before commit.
 
 Fault injection covers partial writes in each phase and `sync_all` errors. A partial pre-commit write preserves the old active geometry. A partial write of the primary boot sector can damage it; the previously verified backup boot sector then contains the new geometry and is the basis for **manual** recovery. A failed `sync_all` stops the transaction before advancing. After the primary boot write, durability is uncertain and requires manual verification.
 
@@ -58,7 +58,29 @@ Before opening the device for writing, it read-only reidentifies the main device
 
 Cluster ciphertext cannot simply be copied. AES-128-XTS uses a 16 KiB unit number relative to the partition as a tweak. FAT growth shifts the data area and changes that number. Each allocated cluster is read at its old index, decrypted, re-encrypted at its new index, and read back for verification. `USER` retains its starting LBA, 16 KiB cluster size, and BIS key. Descending relocation avoids overwriting unread source clusters.
 
-The plan, phase order, and `sync_all` points match restore+resize, except no RAWNAND copy: relocation, both FATs, backup GPT, primary GPT, backup boot, and primary boot. Cancellation is allowed until the final phase starts. There is no automatic rollback; hardware trials require an independent retained backup and must never use the only copy of data.
+The phase order matches restore+resize, except no RAWNAND copy: relocation, both FATs, backup GPT, primary GPT, backup boot, and primary boot. Cancellation is allowed until the final phase starts.
+
+### Interruption and resuming
+
+Relocated clusters overwrite the old positions of clusters moved earlier. **The old layout therefore stops being readable as soon as relocation begins, although the old primary boot sector is still active.** Up to v0.2.5 an interrupted in-place expansion could only be recovered by restoring a backup. It cannot be rolled back now either, but it can be continued.
+
+Before the first relocation NANDuNX writes a journal to the unallocated space after the old `USER`:
+
+- a header at 128 sectors before the end of the device, found without relying on GPT;
+- two alternating progress slots with the number of durably finished relocations and a CRC of the last batch;
+- a verbatim copy of the primary GPT area and of the `USER` sectors before the old data area (boot sectors and both FATs).
+
+`USER` sectors in the journal are ciphertext exactly as stored on the device. The journal contains no keys. All records have CRCs, and the header is written only after the copies are durable.
+
+Relocation proceeds in batches. A batch never overwrites a source that has not been durably recorded as moved: data is written, reread, and synchronized before the progress slot is written and synchronized. After an interruption at any point, at most one batch is repeated from intact sources.
+
+The next in-place preflight finds the journal and builds its plan from the saved metadata instead of the half-replaced one. It then reports `resumed_relocations`. Continuing needs the same keyset, exact path confirmation, and lock as a new operation. Preflight refuses to continue, and refuses to start again, when the device no longer matches the journal, for example after another tool restored it; use restore+expand then. A committed new primary boot sector always disables the journal, and it is erased after final verification. Every restore erases a leftover journal before copying.
+
+An expansion that gains too little space to hold the journal is refused before writing.
+
+Until an interrupted expansion is finished, the console must not be started with that storage: it would read, and could write, a file system whose data has partly moved.
+
+Tests interrupt the synthetic operation at every write (torn) and before every `sync_all` (losing unsynchronized writes), continue it, and compare every cluster. They also cover repeated cancellation, changed metadata, and a foreign restore. This has not been exercised on physical eMMC. A partial write of the final primary boot sector still requires manual recovery from the backup boot sector. Hardware trials require an independent retained backup and must never use the only copy of data.
 
 ## Fixtures, adapters, and limits of evidence
 

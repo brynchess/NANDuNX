@@ -22,6 +22,7 @@ use serde::{Deserialize, Serialize};
 use std::cell::RefCell;
 
 mod device;
+mod in_place;
 #[cfg(all(test, target_os = "linux"))]
 use device::linux::{
     is_physical_device_name, mountinfo_path_from_environment, parse_mountinfo_line,
@@ -96,13 +97,14 @@ pub fn preflight_windows_in_place_user_expansion(
         .map_err(InPlaceExpansionError::WindowsDevice)?;
     let mut device =
         File::open(&disk.device.path).map_err(|_| InPlaceExpansionError::TargetUnavailable)?;
-    let resize = build_fixture_resize_plan(
+    let state = in_place::open(
         &mut device,
         disk.device.byte_len / LOGICAL_SECTOR_BYTES,
         key,
+        in_place::BATCH_CLUSTERS,
     )
     .map_err(InPlaceExpansionError::PlanningDetail)?;
-    Ok(in_place_preflight_from_resize_plan(plan, &resize))
+    Ok(in_place_preflight_from_resize_plan(plan, &state))
 }
 
 /// Windows writer preparation holds every split source part and the keyset
@@ -141,9 +143,11 @@ impl fmt::Display for WindowsOperationError {
             Self::Keyset(e) => e.fmt(f),
             Self::User(e) => e.fmt(f),
             Self::Planning => f.write_str("Nie można bezpiecznie zaplanować operacji Windows."),
-            Self::PlanningDetail(_) => {
-                f.write_str("Nie można bezpiecznie zaplanować operacji Windows.")
-            }
+            Self::PlanningDetail(error) => f.write_str(
+                &error
+                    .planning_reason()
+                    .unwrap_or("Nie można bezpiecznie zaplanować operacji Windows.".to_owned()),
+            ),
             Self::Write(e) => e.fmt(f),
             Self::Recovery(_) => f.write_str("Nie można odczytać raportu recovery z dysku."),
         }
@@ -240,6 +244,9 @@ impl WindowsRestoreSession {
         mut self,
         observer: &mut impl RestoreDeviceObserver,
     ) -> Result<RestoreDeviceReport, WindowsOperationError> {
+        let byte_len = self.protected.snapshot().device.byte_len;
+        discard_stale_journal(self.protected.target_mut(), byte_len)
+            .map_err(WindowsOperationError::Write)?;
         let copied = restore_raw_nand_to_open_target(
             &self.source,
             &self.inspection,
@@ -276,7 +283,7 @@ pub struct WindowsInPlaceSession {
     protected: WindowsProtectedDisk,
     key: BisKey,
     _keyset_file: File,
-    initial: FixtureResizePlan,
+    initial: in_place::InPlaceState,
 }
 
 /// Read-only validation and protection for in-place `USER` expansion.
@@ -299,7 +306,7 @@ pub fn authorize_windows_in_place(
     let mut read_only =
         File::open(&selected.device.path).map_err(|_| WindowsOperationError::Planning)?;
     let capacity = selected.device.byte_len / LOGICAL_SECTOR_BYTES;
-    let initial = build_fixture_resize_plan(&mut read_only, capacity, &key)
+    let initial = in_place::open(&mut read_only, capacity, &key, in_place::BATCH_CLUSTERS)
         .map_err(|_| WindowsOperationError::Planning)?;
     drop(read_only);
     let protected = protect_windows_disk(selected, &sources, typed_confirmation)
@@ -319,26 +326,27 @@ impl WindowsInPlaceSession {
         observer: &mut impl RestoreDeviceObserver,
     ) -> Result<InPlaceExpansionReport, WindowsOperationError> {
         let capacity = self.protected.snapshot().device.byte_len / LOGICAL_SECTOR_BYTES;
-        let current = build_fixture_resize_plan(self.protected.target_mut(), capacity, &self.key)
-            .map_err(|_| WindowsOperationError::Planning)?;
-        if current.expansion != self.initial.expansion
-            || current.gpt.user_first_lba != self.initial.gpt.user_first_lba
-            || current.fat32 != self.initial.fat32
+        let mut current = in_place::open(
+            self.protected.target_mut(),
+            capacity,
+            &self.key,
+            in_place::BATCH_CLUSTERS,
+        )
+        .map_err(|_| WindowsOperationError::Planning)?;
+        if current.resize.expansion != self.initial.resize.expansion
+            || current.resize.gpt.user_first_lba != self.initial.resize.gpt.user_first_lba
+            || current.resize.fat32 != self.initial.resize.fat32
+            || current.moved != self.initial.moved
         {
             return Err(WindowsOperationError::Planning);
         }
-        let result = run_device_resize_phases(
-            self.protected.target_mut(),
-            &current,
-            &self.key,
-            0,
-            observer,
-        )
-        .map_err(WindowsOperationError::Write)?;
+        let result = current
+            .run(self.protected.target_mut(), &self.key, observer)
+            .map_err(WindowsOperationError::Write)?;
         Ok(InPlaceExpansionReport {
             status: result.status,
-            current_user_sectors: current.expansion.current_user_sectors,
-            target_user_sectors: current.expansion.target_user_sectors,
+            current_user_sectors: current.resize.expansion.current_user_sectors,
+            target_user_sectors: current.resize.expansion.target_user_sectors,
         })
     }
 }
@@ -795,6 +803,9 @@ pub struct InPlaceExpansionPreflight {
     pub user_fat32: Fat32Inspection,
     pub fat32_expansion: Fat32ExpansionPlan,
     pub relocation_count: usize,
+    /// Relocations already finished by an interrupted run that this one will
+    /// continue. `None` for a new expansion.
+    pub resumed_relocations: Option<usize>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
@@ -827,10 +838,9 @@ impl fmt::Display for InPlaceExpansionError {
                 formatter,
                 "Nie można bezpiecznie zaplanować rozszerzenia USER na tym urządzeniu."
             ),
-            Self::PlanningDetail(_) => write!(
-                formatter,
-                "Nie można bezpiecznie zaplanować rozszerzenia USER na tym urządzeniu."
-            ),
+            Self::PlanningDetail(error) => formatter.write_str(&error.planning_reason().unwrap_or(
+                "Nie można bezpiecznie zaplanować rozszerzenia USER na tym urządzeniu.".to_owned(),
+            )),
             Self::TargetChanged => {
                 write!(formatter, "Urządzenie zmieniło się od czasu preflightu.")
             }
@@ -1472,6 +1482,7 @@ pub fn restore_raw_nand_to_authorized_device(
     device::ensure_same_authorized_device(authorized, &target)?;
     ensure_target_still_safe_for_write(plan, authorized)?;
 
+    discard_stale_journal(&mut target, authorized.byte_len)?;
     restore_raw_nand_to_open_target(&source, &inspection, &mut target, observer)
 }
 
@@ -1546,6 +1557,7 @@ pub fn restore_and_expand_user_to_authorized_device(
     device::ensure_same_authorized_device(authorized, &target)?;
     ensure_target_still_safe_for_write(plan, authorized)?;
 
+    discard_stale_journal(&mut target, authorized.byte_len)?;
     let copied = restore_raw_nand_to_open_target(&source, &inspection, &mut target, observer)?;
     if !matches!(copied.status, RestoreDeviceStatus::Completed) {
         return Ok(copied);
@@ -1594,10 +1606,14 @@ pub fn preflight_in_place_user_expansion(
     ensure_unmounted_target(&canonical_path).map_err(InPlaceExpansionError::TargetSafety)?;
     let mut device =
         File::open(canonical_path).map_err(|_| InPlaceExpansionError::TargetUnavailable)?;
-    let resize =
-        build_fixture_resize_plan(&mut device, target.byte_len / LOGICAL_SECTOR_BYTES, key)
-            .map_err(|_| InPlaceExpansionError::Planning)?;
-    Ok(in_place_preflight_from_resize_plan(plan, &resize))
+    let state = in_place::open(
+        &mut device,
+        target.byte_len / LOGICAL_SECTOR_BYTES,
+        key,
+        in_place::BATCH_CLUSTERS,
+    )
+    .map_err(InPlaceExpansionError::PlanningDetail)?;
+    Ok(in_place_preflight_from_resize_plan(plan, &state))
 }
 
 /// Acquires the same target barrier as restore, without a backup-source
@@ -1647,8 +1663,8 @@ pub fn expand_user_in_place_on_authorized_device(
     let capacity = authorized.byte_len / LOGICAL_SECTOR_BYTES;
     let mut locked_read = File::open(&authorized.canonical_path)
         .map_err(|_| InPlaceExpansionError::TargetUnavailable)?;
-    let initial = build_fixture_resize_plan(&mut locked_read, capacity, key)
-        .map_err(|_| InPlaceExpansionError::Planning)?;
+    let initial = in_place::open(&mut locked_read, capacity, key, in_place::BATCH_CLUSTERS)
+        .map_err(InPlaceExpansionError::PlanningDetail)?;
 
     let mut target = OpenOptions::new()
         .read(true)
@@ -1658,26 +1674,29 @@ pub fn expand_user_in_place_on_authorized_device(
     device::ensure_same_authorized_device(authorized, &target)
         .map_err(map_in_place_device_error)?;
     ensure_in_place_target_still_safe(plan, authorized)?;
-    let resize = build_fixture_resize_plan(&mut target, capacity, key)
-        .map_err(|_| InPlaceExpansionError::Planning)?;
-    if resize.expansion != initial.expansion
-        || resize.gpt.user_first_lba != initial.gpt.user_first_lba
+    let mut state = in_place::open(&mut target, capacity, key, in_place::BATCH_CLUSTERS)
+        .map_err(InPlaceExpansionError::PlanningDetail)?;
+    if state.resize.expansion != initial.resize.expansion
+        || state.resize.gpt.user_first_lba != initial.resize.gpt.user_first_lba
+        || state.moved != initial.moved
     {
         return Err(InPlaceExpansionError::TargetChanged);
     }
-    let report = run_device_resize_phases(&mut target, &resize, key, 0, observer)
+    let report = state
+        .run(&mut target, key, observer)
         .map_err(map_in_place_device_error)?;
     Ok(InPlaceExpansionReport {
         status: report.status,
-        current_user_sectors: resize.expansion.current_user_sectors,
-        target_user_sectors: resize.expansion.target_user_sectors,
+        current_user_sectors: state.resize.expansion.current_user_sectors,
+        target_user_sectors: state.resize.expansion.target_user_sectors,
     })
 }
 
 fn in_place_preflight_from_resize_plan(
     plan: InPlaceExpansionPlan,
-    resize: &FixtureResizePlan,
+    state: &in_place::InPlaceState,
 ) -> InPlaceExpansionPreflight {
+    let resize = &state.resize;
     InPlaceExpansionPreflight {
         plan,
         user_partition: GptPartition {
@@ -1689,6 +1708,7 @@ fn in_place_preflight_from_resize_plan(
         user_fat32: resize.fat32.clone(),
         fat32_expansion: resize.fat32_expansion.clone(),
         relocation_count: resize.relocations.len(),
+        resumed_relocations: state.resuming.then_some(state.moved),
     }
 }
 
@@ -1786,7 +1806,18 @@ fn run_device_resize_phases(
         }
     }
     sync_device_resize(target)?;
+    commit_device_resize_metadata(target, plan, key, raw_nand_bytes, observer)
+}
 
+/// Writes all metadata of an expansion whose clusters are already relocated.
+/// Every step depends only on `plan`, so an interrupted run can repeat it.
+fn commit_device_resize_metadata(
+    target: &mut File,
+    plan: &FixtureResizePlan,
+    key: &BisKey,
+    raw_nand_bytes: u64,
+    observer: &mut impl RestoreDeviceObserver,
+) -> Result<RestoreDeviceReport, RestoreDeviceError> {
     if !begin_resize_phase(
         observer,
         RestoreDevicePhase::WritingFatMirrors,
@@ -1978,6 +2009,12 @@ fn run_device_resize_phases(
     })
 }
 
+/// A full restore replaces the data an interrupted in-place run referred to.
+fn discard_stale_journal(target: &mut File, byte_len: u64) -> Result<(), RestoreDeviceError> {
+    in_place::discard_journal(target, byte_len / LOGICAL_SECTOR_BYTES)
+        .map_err(|_| RestoreDeviceError::CopyFailed)
+}
+
 fn begin_resize_phase(
     observer: &mut impl RestoreDeviceObserver,
     phase: RestoreDevicePhase,
@@ -1991,9 +2028,7 @@ fn begin_resize_phase(
 }
 
 fn sync_device_resize(target: &mut File) -> Result<(), RestoreDeviceError> {
-    target
-        .sync_all()
-        .map_err(|_| RestoreDeviceError::ResizeWriteFailed)
+    sync_fixture(target).map_err(|_| RestoreDeviceError::ResizeWriteFailed)
 }
 
 fn ensure_target_still_safe_for_write(
@@ -4707,10 +4742,30 @@ pub enum RestoreResizeFixtureError {
     },
     Restarted,
     VerificationMismatch,
+    /// The device gains too little space for the in-place journal.
+    GrowthTooSmall,
+    /// An interrupted in-place expansion exists, but the device no longer
+    /// matches it. Neither continuing nor starting again would be safe.
+    JournalMismatch,
     Verification(InspectionError),
     // Kept separate from GPT inspection so a wrong key or malformed FAT is
     // never surfaced as a raw I/O detail by an adapter.
     UserVerification(UserFilesystemError),
+}
+
+impl RestoreResizeFixtureError {
+    /// The reason a person can act on, or `None` when only the diagnostic log
+    /// can explain the failure.
+    fn planning_reason(&self) -> Option<String> {
+        match self {
+            Self::Expansion(PlanError::NoCapacityGain) => {
+                Some("Docelowy nośnik nie daje dodatkowej przestrzeni dla USER.".to_owned())
+            }
+            Self::UserFilesystem(error) => Some(error.to_string()),
+            Self::GrowthTooSmall | Self::JournalMismatch => Some(self.to_string()),
+            _ => None,
+        }
+    }
 }
 
 impl fmt::Display for RestoreResizeFixtureError {
@@ -4754,6 +4809,14 @@ impl fmt::Display for RestoreResizeFixtureError {
             Self::VerificationMismatch => write!(
                 formatter,
                 "Weryfikacja zapisanej fazy restore+resize nie powiodła się."
+            ),
+            Self::GrowthTooSmall => write!(
+                formatter,
+                "Przyrost miejsca jest zbyt mały, aby bezpiecznie rozszerzyć USER w miejscu."
+            ),
+            Self::JournalMismatch => write!(
+                formatter,
+                "Znaleziono przerwane rozszerzanie USER, ale zawartość urządzenia zmieniła się od tego czasu. Przywróć backup w trybie przywrócenia z rozszerzeniem USER."
             ),
             Self::UserVerification(_) => {
                 write!(formatter, "Końcowa weryfikacja USER nie powiodła się.")
@@ -5910,6 +5973,17 @@ mod tests {
     fn exact_source_path_is_never_an_eligible_target() {
         let backup = tempfile::NamedTempFile::new().unwrap();
         assert!(paths_name_same_device(backup.path(), backup.path()));
+    }
+
+    #[test]
+    fn in_place_planning_names_a_missing_capacity_gain() {
+        let error = InPlaceExpansionError::PlanningDetail(RestoreResizeFixtureError::Expansion(
+            PlanError::NoCapacityGain,
+        ));
+        assert_eq!(
+            error.to_string(),
+            "Docelowy nośnik nie daje dodatkowej przestrzeni dla USER."
+        );
     }
 
     #[cfg(target_os = "windows")]

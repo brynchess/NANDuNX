@@ -1228,8 +1228,13 @@ mod tests {
             .unwrap()
             .clone();
         let capacity = protected.snapshot().device.byte_len / crate::LOGICAL_SECTOR_BYTES;
-        let initial =
-            crate::build_fixture_resize_plan(protected.target_mut(), capacity, &key).unwrap();
+        let initial = crate::in_place::open(
+            protected.target_mut(),
+            capacity,
+            &key,
+            crate::in_place::BATCH_CLUSTERS,
+        )
+        .unwrap();
         let session = crate::WindowsInPlaceSession {
             protected,
             key: key.clone(),

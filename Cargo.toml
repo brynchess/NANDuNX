@@ -14,3 +14,11 @@ license = "GPL-3.0-or-later"
 
 [workspace.dependencies]
 serde = { version = "1", features = ["derive"] }
+
+# Fault-injection tests run software AES over whole images; unoptimized builds
+# need minutes for them.
+[profile.dev.package.nandunx-core]
+opt-level = 2
+
+[profile.dev.package.aes]
+opt-level = 3
