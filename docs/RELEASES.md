@@ -5,6 +5,9 @@ an annotated `vX.Y.Z` tag to the `github` remote starts native Linux and
 Windows builds. The publisher creates or updates the GitHub Release only
 after both builds succeed, and attaches a combined `SHA256SUMS` manifest.
 
+A push to `main` runs the same Linux and Windows builds and tests, but only
+keeps the packages as workflow artifacts; it does not publish a release.
+
 The tag must exactly match the version in root `Cargo.toml`, `package.json`,
 and `src-tauri/tauri.conf.json`. The release build rejects a mismatch.
 

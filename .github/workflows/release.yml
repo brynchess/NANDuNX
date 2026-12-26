@@ -1,7 +1,11 @@
 name: Release
 
+# A push to main builds and tests everything without publishing. Only a version
+# tag creates a GitHub release.
 on:
   push:
+    branches:
+      - main
     tags:
       - "v*"
 
@@ -36,7 +40,10 @@ jobs:
           rustup component add rustfmt --toolchain 1.90.0
           rustup default 1.90.0
       - name: Build release assets
-        run: scripts/release/build-artifacts.sh "${GITHUB_REF_NAME}"
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          [[ "${GITHUB_REF_TYPE}" == tag ]] || tag="v$(node -p "require('./package.json').version")"
+          scripts/release/build-artifacts.sh "$tag"
       - name: Upload Linux release assets
         uses: actions/upload-artifact@v4
         with:
@@ -61,7 +68,10 @@ jobs:
           rustup default 1.90.0
       - name: Build Windows installer
         shell: pwsh
-        run: scripts/release/build-windows.ps1 -Tag $env:GITHUB_REF_NAME -OutputDirectory release
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          if ($env:GITHUB_REF_TYPE -ne 'tag') { $tag = "v$((Get-Content -Raw package.json | ConvertFrom-Json).version)" }
+          scripts/release/build-windows.ps1 -Tag $tag -OutputDirectory release
       - name: Upload Windows release asset
         uses: actions/upload-artifact@v4
         with:
@@ -70,6 +80,7 @@ jobs:
           if-no-files-found: error
 
   publish:
+    if: github.ref_type == 'tag'
     needs: [linux, windows]
     runs-on: ubuntu-22.04
     permissions:
