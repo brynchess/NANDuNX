@@ -47,6 +47,16 @@ pub enum WindowsRestorePreflightError {
     Source(PreflightError),
 }
 
+#[cfg(target_os = "windows")]
+impl std::fmt::Display for WindowsRestorePreflightError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Device(error) => error.fmt(f),
+            Self::Source(error) => error.fmt(f),
+        }
+    }
+}
+
 /// A read-only Windows restore preflight. Every split part and supplied file
 /// is mapped to physical disk extents before the backup parser is run.
 #[cfg(target_os = "windows")]

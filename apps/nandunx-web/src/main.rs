@@ -695,9 +695,9 @@ async fn preflight_operation(
         state.log("preflight completed");
         Json(report)
     })
-    .map_err(|_| {
+    .map_err(|error| {
         state.log("preflight rejected by validation");
-        ApiError::BadRequest("Preflight backupu lub keysetu nie przeszedł walidacji.")
+        ApiError::RestoreRejected(error.to_string())
     })
 }
 
@@ -723,9 +723,9 @@ async fn preflight_in_place_operation(
             state.log("in-place preflight completed");
             Json(report)
         })
-        .map_err(|_| {
+        .map_err(|error| {
             state.log("in-place preflight rejected by validation");
-            ApiError::BadRequest("Preflight urządzenia lub keysetu nie przeszedł walidacji.")
+            ApiError::RestoreRejected(error.to_string())
         })
 }
 

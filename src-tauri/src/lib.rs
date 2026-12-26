@@ -215,8 +215,7 @@ async fn preflight_desktop_operation(
             })
             .map_err(|error| {
                 diagnostic(&format!("restore preflight failed: {error:?}"));
-                "Preflight Windows odrzucił urządzenie lub pliki źródłowe. Szczegóły w logu."
-                    .to_owned()
+                error.to_string()
             });
         }
         #[cfg(not(target_os = "windows"))]

@@ -10,7 +10,7 @@ NANDuNX helps restore your own Nintendo Switch NAND backup to a larger storage d
 
 - **RAWNAND restore:** copies a backup to the selected device. No keyset is needed.
 - **Restore and expand `USER`:** restores a backup and uses the additional device capacity. Requires BIS Key 2 from your own keyset.
-- **Expand `USER` in place:** works on an existing device and requires a separate, retained backup and BIS Key 2.
+- **Expand `USER` in place:** works on an existing device and requires a separate, retained backup and BIS Key 2. If it is interrupted, check the same device again and NANDuNX continues where it stopped. Do not start the console with that storage before it finishes.
 
 NANDuNX accepts a single RAWNAND file or a split backup. It also recognizes an explicit FULL NAND image containing BOOT0, BOOT1, then RAWNAND. NANDuNX does not write BOOT0 or BOOT1 to the device; restore them separately with Hekate when needed.
 
@@ -20,11 +20,11 @@ Windows restore and restore+expand accept an uninitialized target without GPT; d
 
 1. Keep an independent backup and check that you selected the intended device. Writing replaces its existing contents.
 2. Select the operation, backup file or parts, and the whole target device. Select your keyset for either expansion mode.
-3. Review the plan and run the read-only preflight. NANDuNX checks the partition layout, source, target, and device availability.
+3. Select **Check**. NANDuNX reads the partition layout, source, target, and device availability without writing, then shows what will change.
 4. Type the full target-device path to confirm the write. NANDuNX repeats its checks immediately before starting.
-5. Watch progress and leave the device connected until the operation ends. Cancellation takes effect at safe boundaries before the final metadata commit.
+5. Watch progress and leave the device connected until the operation ends. **Stop** takes effect at a safe boundary before the final metadata commit. A stopped restore has to be repeated; a stopped in-place expansion can be continued.
 
-The interface defaults to English and includes Polish as a selectable, remembered language. Its translations are isolated from write logic so additional languages can be added without changing the NAND workflow. The three views are **Preparation**, **Plan and checks**, and **Execution**. If a write is interrupted, inspect the report and device before trying again. Use your retained backup for recovery. Check the resulting data on the console after completion.
+The interface defaults to English and includes Polish as a selectable, remembered language. Its translations are isolated from write logic so additional languages can be added without changing the NAND workflow. The three screens are **Set up**, **Review**, and **Write**; the light or dark appearance follows the system. Use your retained backup for recovery. Check the resulting data on the console after completion.
 
 ## Editions and installation
 

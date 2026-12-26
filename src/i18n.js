@@ -1,118 +1,286 @@
 export const DEFAULT_LOCALE = 'en';
-export const LOCALE_STORAGE_KEY = 'nandunx.locale';
+const STORAGE_KEY = 'nandunx.locale';
 
 export const locales = {
-  en: { label: 'English', locale: 'en-US' },
-  pl: { label: 'Polski', locale: 'pl-PL' },
+  en: { label: 'English', short: 'EN', intl: 'en-US' },
+  pl: { label: 'Polski', short: 'PL', intl: 'pl-PL' },
 };
 
 const en = {
-  appTagline: 'NAND restore', workflow: 'WORKFLOW', mediaOperation: 'STORAGE OPERATION',
-  preparation: 'Preparation', planAndChecks: 'Plan and checks', execution: 'Execution',
-  preparationHint: 'Choose an operation, your files, and the target device.',
-  planHint: 'Review the plan and run read-only checks before writing.',
-  executionHint: 'View progress, results, and the option to cancel here.',
-  stepPreparation: 'Mode, files and target', stepPlan: 'Review before writing', stepExecution: 'Progress and result',
-  selectLanguage: 'Language', checkingVersion: 'checking version', engine: 'Engine', desktop: 'Desktop',
-  chooseVariant: '1. Choose an operation', plainRestore: 'Plain restore',
-  plainRestoreHint: 'Restores the backup to the target device without resizing USER.',
-  restoreAndExpand: 'Restore and expand USER', restoreAndExpandHint: 'USER will use the available space on a larger device.',
-  expandInPlace: 'Expand existing USER in place', expandInPlaceHint: 'Expands USER on the connected device. Requires a separate backup and a valid keyset.',
-  addFiles: '2. Add files to this session', backup: 'NAND backup', keyset: 'prod.keys / keyset',
-  backupDesktopHint: 'RAWNAND, FULL NAND, or the first split-backup file (.00).',
-  backupWebHint: 'RAWNAND/FULL NAND, or all split-backup files (.00, .01, …) selected together.',
-  keysetRequiredHint: 'Required to expand USER; retained only for this session.',
-  keysetOptionalHint: 'Optional for plain restore; required later for USER operations.',
-  boot0: 'BOOT0 (optional)', boot1: 'BOOT1 (optional)',
-  boot0Hint: 'Add with BOOT1 only for RAWNAND; each file must be 4 MiB.',
-  boot1Hint: 'Add with BOOT0 only for RAWNAND; FULL NAND already contains both areas.',
-  webUploadPrivacy: 'In the Web edition, uploads are kept only in the process-private temporary directory and removed when it exits.',
-  chooseTarget: '3. Choose the target device', loadingDevices: 'Reading devices…', chooseBlockDevice: 'Choose a block device', readOnly: 'read-only', refresh: 'Refresh',
-  inPlaceDanger: 'This operation changes the existing USER. Keep an independent backup and verify the selected device before starting.',
-  restoreDanger: 'Restore overwrites the whole selected device. Verify the device and keep your own backup before starting.',
-  planReadOnly: 'Planning and checks do not write data to the device.', preparing: 'Preparing…', preparePlan: 'Prepare plan →',
-  chooseFile: 'Choose file', serverSaved: 'Saved on server: {received} / {total}',
-  browserSent: 'Browser sent: {sent} · file {current} of {count} · saved parts: {saved}',
-  backupAdded: 'Backup added to session · {size}', fileAdded: 'File added to session · {size}', noFile: 'No file selected',
-  planReady: 'Plan ready', existingUserExpansion: 'Expand existing USER in place', target: 'Target', sourceBackup: 'Backup', boot: 'BOOT', status: 'Status',
-  bootPairAdded: 'Separate BOOT0 and BOOT1 files were added; they will be checked during preflight.',
-  nextReadOnlyCheck: 'Next, check the files and device without writing.',
-  bootUnavailableTitle: 'BOOT0 / BOOT1 unavailable through the adapter.',
-  bootUnavailable: 'You can continue with preflight and RAWNAND/USER, but restore BOOT0 and BOOT1 separately with Hekate.',
-  checking: 'Checking…', checkFilesAndDevice: 'Check files and device',
-  preflightComplete: 'Read-only check complete', validFilesAndUser: 'Files and USER layout are valid', targetDevice: 'Target device:',
-  adapterBootUnavailable: 'The adapter does not expose BOOT0 and BOOT1. Restore them separately with Hekate after completion.',
-  sourceFormat: 'Source format', sourceImage: 'Source image', backupParts: 'Backup parts', gptPartitions: 'GPT partitions',
-  user: 'USER', keysetUser: 'Keyset / USER', fat32User: 'USER FAT32', expandedUser: 'Expanded USER', fatGeometry: 'New FAT32 geometry', relocations: 'Relocations',
-  keysetValidated: 'Validated against the encrypted FAT32 boot sector.', plainNoKeyValidation: 'Plain restore does not require USER-key validation.',
-  fatStats: '{allocated} allocated · {free} free · {bad} bad clusters · {chains} chains',
-  fatGeometryValue: 'FAT: {current} → {target} sectors · data start: +{shift} sectors',
-  relocationValue: '{count} allocated clusters will be decrypted and encrypted again.',
-  inPlaceChecked: 'The partition layout and USER data were checked without writing. Both FAT copies were compared and a data-relocation plan was prepared.',
-  restoreChecked: 'The backup layout was checked. For expansion, both FAT copies and USER data were checked. Nothing was written to the target device.',
-  confirmTarget: 'Confirm the target by typing', startExpand: 'Start USER expansion', startPlainRestore: 'Start plain restore', startRestoreExpand: 'Start restore and expansion',
-  noBootWritesTitle: 'The application does not write BOOT0 or BOOT1.', noBootWrites: 'You can start restore without this pair and restore BOOT0 and BOOT1 separately with Hekate.',
-  task: 'TASK', targetValue: 'Target: {target}', taskNotStarted: 'The task has not started yet.',
-  recheckingTarget: 'The target is being checked and write authorization is being repeated. Wait for the result.',
-  waitingProgress: 'Waiting for the first progress read…', from: '{processed} of {total}',
-  writeVerified: 'Writing and verification complete.', verifiedBytes: 'verified {value}', canceledSafely: 'Operation canceled at a safe boundary.', taskStopped: 'Task stopped',
-  cancelRequested: 'Cancellation requested', cancelTask: 'Cancel task', cancellationSafety: 'Cancellation occurs at a safe boundary before the final commit. Do not disconnect the device until the task has ended.',
-  doNotClose: 'Do not close the window while writing.', currentTask: 'CURRENT TASK', running: 'Running', completed: 'Completed', failed: 'Failed', idle: 'Idle',
-  noActiveTask: 'No active task', openExecution: 'Open Execution to view the result.', targetCheck: 'Checking target…', taskStatusHint: 'Once you start an operation, its status will appear here.',
-  sessionLog: 'Session log', logEntries: '{count} entries', emptyLog: 'Events from this session will appear here: checks, write phases, and the result.',
-  genericRequestError: 'The request could not be completed.', uploadInterrupted: 'File upload was interrupted.', uploadFailed: 'The file could not be uploaded.',
-  serverStoppedUpload: 'The server stopped the upload; select the files again.', readUploadProgressFailed: 'Could not read upload progress: {error}',
-  filePickerFailed: 'Could not select the file: {error}', devicesFailed: 'Could not load devices: {error}', progressFailed: 'Could not read progress: {error}',
-  chooseKeysetAndDevice: 'Choose a keyset and a device with an existing USER partition.', chooseBackupKeysetDevice: 'Choose a backup, keyset, and target device.', chooseBackupDevice: 'Choose a backup and target device.',
-  bootPairRequired: 'Add BOOT0 and BOOT1 as a complete pair, or leave both fields empty.', planPrepared: 'Plan prepared. Review the target and start the read-only check.', planFailed: 'Could not prepare the plan.',
-  preflightStarted: 'Read-only check started.', preflightPassed: 'Read-only check completed successfully.', preflightFailed: 'Read-only check failed.', preflightError: 'Check failed: {error}',
-  typeFullTarget: 'After a successful preflight, type the exact full target-device path.', authorizationStarted: 'Target recheck and write authorization started.',
-  taskStarted: 'Task started.', startFailed: 'Could not start the operation: {error}', taskStartFailed: 'Could not start the task.', cancelRequestedLog: 'Cancellation requested. The application will stop writing at a safe boundary.', cancelFailed: 'Could not request cancellation: {error}',
-  phase_copying_payload: 'Copying image', phase_verifying_payload: 'Verifying image', phase_committing_primary_metadata: 'Writing primary GPT', phase_verifying_primary_metadata: 'Verifying primary GPT', phase_relocating_user: 'Relocating USER data', phase_writing_fat_mirrors: 'Writing both FAT copies', phase_committing_backup_gpt: 'Writing backup GPT', phase_committing_primary_gpt: 'Writing primary GPT', phase_committing_backup_boot_sector: 'Writing backup boot sector', phase_committing_primary_boot_sector: 'Writing primary boot sector', phase_verifying_expanded_user: 'Verifying USER',
-  operationFailed: 'The task ended with an error. Check the message in Execution.', operationCanceled: 'Task canceled.',
-  titlebar: { window: 'NANDuNX window', minimize: 'Minimize window', maximize: 'Maximize or restore window', close: 'Close window', waitForTask: 'Wait for the task to finish', windowControlFailed: 'Could not control the window: {error}' },
+  language: 'Language',
+  steps: { label: 'Steps', setup: 'Set up', review: 'Review', write: 'Write' },
+  window: { minimize: 'Minimize', maximize: 'Maximize or restore', close: 'Close', locked: 'You can close the window when writing ends' },
+  editions: { windows: 'Windows', linux: 'Linux', docker: 'Docker', web: 'Web' },
+
+  mode: {
+    restore: 'Restore',
+    restore_and_expand_user: 'Restore and expand',
+    expand_user_in_place: 'Expand only',
+    restoreHint: 'Writes the backup to the device. USER keeps its size.',
+    restore_and_expand_userHint: 'Writes the backup and gives USER all the extra space.',
+    expand_user_in_placeHint: 'The backup is already on the device. USER takes the free space, your data stays.',
+  },
+
+  setup: {
+    title: 'What do you want to do?',
+    files: 'Files',
+    device: 'Device',
+    backup: 'NAND backup',
+    backupHintDesktop: 'RAWNAND or FULL NAND. For a split backup, pick the first part.',
+    backupHintWeb: 'RAWNAND or FULL NAND. For a split backup, select all parts.',
+    keyset: 'Console keys',
+    keysetHint: 'prod.keys from the same console',
+    keysetHintOptional: 'Optional. Checks that prod.keys matches the backup.',
+    bootToggle: 'Check BOOT0 and BOOT1 files too',
+    bootHint: 'The files are only checked. NANDuNX does not write them.',
+    choose: 'Choose',
+    change: 'Change',
+    remove: 'Remove {name}',
+    parts: '{count} parts',
+    uploading: 'Uploading {received} of {total}',
+    uploadingPart: 'part {part} of {parts}',
+    privacy: 'Files stay on the machine running NANDuNX and are deleted when it stops.',
+    refresh: 'Refresh',
+    loading: 'Looking for devices…',
+    noDevices: 'No devices found. Connect the storage and refresh.',
+    readOnly: 'read-only',
+    removable: 'removable',
+    missing: 'Still needed: {items}',
+    missingBackup: 'backup',
+    missingKeyset: 'keys',
+    missingDevice: 'device',
+    missingBoot: 'the second BOOT file',
+    waitUpload: 'Wait for the upload to finish.',
+    readOnlyNote: 'Checking does not write anything.',
+    check: 'Check',
+    checking: 'Checking…',
+  },
+
+  map: {
+    system: 'System', user: 'USER', gained: 'Added to USER', free: 'Unused',
+  },
+
+  review: {
+    title: { restore: 'Ready to restore', restore_and_expand_user: 'Ready to restore and expand', expand_user_in_place: 'Ready to expand', resume: 'Ready to continue' },
+    userGrows: 'USER grows from {from} to {to}.',
+    userStays: 'USER stays at {size}.',
+    overwrite: 'Everything on {device} will be erased.',
+    keepBackup: 'Your data stays in place. Keep a separate backup until you have checked the result.',
+    resume: 'An earlier expansion of this device was interrupted. {done} of {total} data blocks are already moved, the rest will follow.',
+    boot: 'BOOT0 and BOOT1 are not written. If this storage is new, restore them in Hekate afterwards.',
+    confirm: 'Type {path} to confirm',
+    back: 'Back',
+    start: { restore: 'Erase and restore', restore_and_expand_user: 'Erase, restore and expand', expand_user_in_place: 'Expand USER', resume: 'Continue expanding' },
+    starting: 'Checking once more…',
+    details: 'Technical details',
+  },
+
+  detail: {
+    device: 'Device', format: 'Backup format', image: 'RAWNAND size', parts: 'Backup parts', gpt: 'Backup GPT', partitions: 'Partitions',
+    boot: 'BOOT0 / BOOT1', bootSource: { absent: 'not included', embedded: 'in the backup', supplied: 'separate file, valid' },
+    user: 'USER range', keys: 'Keys', keysValid: 'match USER', keysNotChecked: 'not checked',
+    clusters: 'USER clusters', clustersValue: '{allocated} used · {free} free · {bad} bad',
+    chains: 'File chains', fat: 'FAT size', fatValue: '{from} → {to} sectors', shift: 'Data shift', sectors: '{count} sectors', moved: 'Clusters to move',
+  },
+
+  run: {
+    step: { copy: 'Copy the backup', verify: 'Verify the copy', move: 'Move USER data', finish: 'Write the new layout', finishPlain: 'Write the partition table', check: 'Check the result' },
+    amount: '{done} of {total}',
+    minutes: 'about {count} min left',
+    seconds: 'less than a minute left',
+    keepConnected: 'Keep the device connected.',
+    cancel: 'Stop',
+    stopping: 'Stopping…',
+    stopTitle: 'Stop writing?',
+    stopRestore: 'The device will be left with an incomplete copy. You will have to restore it again.',
+    stopInPlace: 'You can continue later. Until then, do not start the console with this storage.',
+    stopConfirm: 'Stop writing',
+    stopDismiss: 'Keep going',
+    reconnecting: 'No answer about the progress. Trying again…',
+  },
+
+  done: {
+    title: { restore: 'Backup restored', restore_and_expand_user: 'Backup restored, USER expanded', expand_user_in_place: 'USER expanded' },
+    verified: '{size} written and verified.',
+    size: 'USER now has {size}.',
+    bootNext: 'If this storage is new, restore BOOT0 and BOOT1 in Hekate before the first start.',
+    keepBackup: 'Start the console and check your data before you delete the backup.',
+    cancelled: 'Stopped',
+    failed: 'Writing failed',
+    againRestore: 'The device holds an incomplete copy. Restore it again before using it.',
+    againInPlace: 'Do not start the console with this storage yet. Check this device again and NANDuNX will continue where it stopped.',
+    again: 'Check again',
+    fresh: 'New operation',
+  },
+
+  log: {
+    title: 'Session log', close: 'Close', empty: 'Nothing has happened yet.',
+    checkStarted: 'Check started', checkPassed: 'Check passed', checkFailed: 'Check failed',
+    startRequested: 'Write requested', started: 'Writing started', startFailed: 'Writing did not start',
+    cancelRequested: 'Stop requested', cancelled: 'Stopped', completed: 'Finished and verified', failed: 'Writing failed',
+    engine: 'engine {version}',
+  },
+
+  phase: {
+    copying_payload: 'Copying the backup', verifying_payload: 'Verifying the copy', committing_primary_metadata: 'Writing the primary GPT', verifying_primary_metadata: 'Verifying the primary GPT',
+    relocating_user: 'Moving USER data', writing_fat_mirrors: 'Writing both FAT copies', committing_backup_gpt: 'Writing the backup GPT', committing_primary_gpt: 'Writing the primary GPT',
+    committing_backup_boot_sector: 'Writing the backup boot sector', committing_primary_boot_sector: 'Writing the primary boot sector', verifying_expanded_user: 'Checking the expanded USER',
+  },
+
+  errors: {
+    offline: 'NANDuNX is not responding. Check that it is still running.',
+    request: 'The request failed.',
+    upload: 'The upload failed. Select the files again.',
+    uploadInterrupted: 'The upload was interrupted. Select the files again.',
+  },
 };
 
 const pl = {
-  appTagline: 'Przywracanie NAND', workflow: 'PRZEBIEG', mediaOperation: 'OPERACJA NA NOŚNIKU', preparation: 'Przygotowanie', planAndChecks: 'Plan i kontrola', execution: 'Wykonanie', preparationHint: 'Wybierz sposób pracy, własne pliki i urządzenie docelowe.', planHint: 'Sprawdź plan i wykonaj kontrolę odczytową przed zapisem.', executionHint: 'Tu zobaczysz postęp, wynik i możliwość anulowania.', stepPreparation: 'Tryb, pliki i cel', stepPlan: 'Sprawdź przed zapisem', stepExecution: 'Postęp i wynik', selectLanguage: 'Język', checkingVersion: 'sprawdzanie wersji', engine: 'Silnik', desktop: 'Desktop',
-  chooseVariant: '1. Wybierz wariant', plainRestore: 'Zwykłe przywrócenie', plainRestoreHint: 'Odtwarza backup do docelowego nośnika bez zmiany rozmiaru USER.', restoreAndExpand: 'Przywrócenie z rozszerzeniem USER', restoreAndExpandHint: 'USER zajmie dostępną przestrzeń na większym nośniku.', expandInPlace: 'Rozszerz istniejący USER in-place', expandInPlaceHint: 'Powiększa USER na podłączonym nośniku. Wymaga osobnego backupu i poprawnego keysetu.', addFiles: '2. Dodaj pliki do bieżącej sesji', backup: 'Backup NAND', keyset: 'prod.keys / keyset', backupDesktopHint: 'RAWNAND, FULL NAND lub pierwszy plik backupu dzielonego (.00).', backupWebHint: 'RAWNAND/FULL NAND albo wszystkie części backupu (.00, .01, …) wybrane naraz.', keysetRequiredHint: 'Wymagany do rozszerzenia USER; pozostaje tylko w tej sesji.', keysetOptionalHint: 'Opcjonalny przy zwykłym odtworzeniu; niezbędny później do operacji na USER.', boot0: 'BOOT0 (opcjonalnie)', boot1: 'BOOT1 (opcjonalnie)', boot0Hint: 'Dodaj razem z BOOT1 tylko dla RAWNAND; każdy plik musi mieć 4 MiB.', boot1Hint: 'Dodaj razem z BOOT0 tylko dla RAWNAND; obraz FULL NAND już zawiera oba obszary.', webUploadPrivacy: 'W wersji WWW upload jest przechowywany wyłącznie w prywatnym katalogu tymczasowym procesu i usuwany po jego zakończeniu.', chooseTarget: '3. Wybierz nośnik docelowy', loadingDevices: 'Odczytywanie urządzeń…', chooseBlockDevice: 'Wybierz urządzenie blokowe', readOnly: 'tylko odczyt', refresh: 'Odśwież', inPlaceDanger: 'Ta operacja zmienia istniejący USER. Przed jej rozpoczęciem zachowaj niezależny backup i sprawdź, czy wybrano właściwy nośnik.', restoreDanger: 'Przywrócenie nadpisze cały wybrany nośnik. Przed rozpoczęciem sprawdź urządzenie i zachowaj własny backup.', planReadOnly: 'Plan i kontrola nie zapisują danych na urządzeniu.', preparing: 'Przygotowywanie…', preparePlan: 'Przygotuj plan →', chooseFile: 'Wybierz plik', serverSaved: 'Zapisano na serwerze: {received} / {total}', browserSent: 'Przeglądarka wysłała: {sent} · plik {current} z {count} · zapisane części: {saved}', backupAdded: 'Backup dodany do sesji · {size}', fileAdded: 'Plik dodany do sesji · {size}', noFile: 'Nie wybrano pliku', planReady: 'Plan gotowy', existingUserExpansion: 'Rozszerzenie istniejącego USER in-place', target: 'Cel', sourceBackup: 'Backup', boot: 'BOOT', status: 'Stan', bootPairAdded: 'Dodano osobne pliki BOOT0 i BOOT1; zostaną sprawdzone podczas preflightu.', nextReadOnlyCheck: 'Następnie sprawdź pliki i urządzenie bez zapisu.', bootUnavailableTitle: 'BOOT0 / BOOT1 niedostępne przez adapter.', bootUnavailable: 'Możesz kontynuować preflight i pracę z RAWNAND/USER, ale backup BOOT0 oraz BOOT1 trzeba będzie przywrócić osobno z poziomu Hekate.', checking: 'Trwa kontrola…', checkFilesAndDevice: 'Sprawdź pliki i urządzenie', preflightComplete: 'Kontrola odczytowa zakończona', validFilesAndUser: 'Pliki i układ USER są poprawne', targetDevice: 'Nośnik docelowy:', adapterBootUnavailable: 'Adapter nie udostępnia BOOT0 i BOOT1. Po zakończeniu przywróć je osobno przez Hekate.', sourceFormat: 'Format źródła', sourceImage: 'Obraz źródłowy', backupParts: 'Części backupu', gptPartitions: 'Partycje GPT', user: 'USER', keysetUser: 'Keyset / USER', fat32User: 'FAT32 USER', expandedUser: 'USER po rozszerzeniu', fatGeometry: 'Nowa geometria FAT32', relocations: 'Relokacje', keysetValidated: 'Potwierdzony przez zaszyfrowany boot sector FAT32.', plainNoKeyValidation: 'Zwykłe odtworzenie nie wymaga walidacji klucza USER.', fatStats: '{allocated} zajętych · {free} wolnych · {bad} uszkodzonych klastrów · {chains} łańcuchów', fatGeometryValue: 'FAT: {current} → {target} sektorów · początek danych: +{shift} sektorów', relocationValue: '{count} zajętych klastrów zostanie odszyfrowanych i ponownie zaszyfrowanych.', inPlaceChecked: 'Sprawdzono układ partycji i dane USER bez zapisu na urządzeniu. Porównano obie kopie FAT i przygotowano plan przeniesienia danych.', restoreChecked: 'Sprawdzono układ backupu. Przy rozszerzaniu porównano obie kopie FAT i sprawdzono dane USER. Na urządzeniu docelowym niczego nie zapisano.', confirmTarget: 'Potwierdź cel, wpisując', startExpand: 'Rozpocznij rozszerzanie USER', startPlainRestore: 'Rozpocznij zwykłe odtwarzanie', startRestoreExpand: 'Rozpocznij przywracanie i rozszerzanie', noBootWritesTitle: 'Aplikacja nie zapisuje BOOT0 ani BOOT1.', noBootWrites: 'Odtwarzanie możesz uruchomić bez tej pary, a BOOT0 i BOOT1 przywrócić osobno przez Hekate.', task: 'ZADANIE', targetValue: 'Cel: {target}', taskNotStarted: 'Zadanie nie zostało jeszcze uruchomione.', recheckingTarget: 'Trwa ponowna kontrola celu i autoryzacja. Poczekaj na wynik.', waitingProgress: 'Oczekiwanie na pierwszy odczyt postępu…', from: '{processed} z {total}', writeVerified: 'Zapis i weryfikacja zakończone.', canceledSafely: 'Operacja anulowana na bezpiecznej granicy.', taskStopped: 'Zadanie zatrzymane', cancelRequested: 'Zażądano anulowania', cancelTask: 'Anuluj zadanie', cancellationSafety: 'Anulowanie następuje na bezpiecznej granicy przed końcowym commitem. Nie odłączaj nośnika, dopóki zadanie się nie zakończy.', doNotClose: 'Nie zamykaj okna podczas zapisu.', currentTask: 'BIEŻĄCE ZADANIE', running: 'W toku', completed: 'Zakończone', failed: 'Błąd', idle: 'Bezczynne', noActiveTask: 'Brak aktywnego zadania', openExecution: 'Otwórz krok Wykonanie, aby zobaczyć wynik.', targetCheck: 'Kontrola celu…', taskStatusHint: 'Po uruchomieniu operacji zobaczysz tutaj jej stan.', sessionLog: 'Dziennik sesji', logEntries: '{count} wpisów', emptyLog: 'Tu pojawią się zdarzenia z bieżącej sesji: kontrola, etapy zapisu i wynik.', genericRequestError: 'Nie udało się wykonać żądania.', uploadInterrupted: 'Przesyłanie pliku zostało przerwane.', uploadFailed: 'Nie udało się przesłać pliku.', serverStoppedUpload: 'Serwer przerwał upload; wybierz pliki ponownie.', readUploadProgressFailed: 'Nie udało się odczytać postępu uploadu: {error}', filePickerFailed: 'Nie udało się wybrać pliku: {error}', devicesFailed: 'Nie udało się pobrać urządzeń: {error}', progressFailed: 'Nie udało się odczytać postępu: {error}', chooseKeysetAndDevice: 'Wybierz keyset oraz urządzenie z istniejącą partycją USER.', chooseBackupKeysetDevice: 'Wybierz backup, keyset oraz docelowe urządzenie.', chooseBackupDevice: 'Wybierz backup oraz docelowe urządzenie.', bootPairRequired: 'Dodaj BOOT0 i BOOT1 jako kompletną parę albo pozostaw oba pola puste.', planPrepared: 'Plan przygotowany. Sprawdź cel i uruchom kontrolę odczytową.', planFailed: 'Nie udało się przygotować planu.', preflightStarted: 'Rozpoczęto kontrolę odczytową.', preflightPassed: 'Kontrola odczytowa zakończona pomyślnie.', preflightFailed: 'Kontrola odczytowa nie powiodła się.', preflightError: 'Kontrola nie powiodła się: {error}', typeFullTarget: 'Po udanym preflightcie wpisz dokładną, pełną ścieżkę urządzenia docelowego.', authorizationStarted: 'Trwa ponowna kontrola celu i autoryzacja zapisu.', taskStarted: 'Zadanie uruchomione.', startFailed: 'Nie udało się rozpocząć operacji: {error}', taskStartFailed: 'Nie udało się rozpocząć zadania.', cancelRequestedLog: 'Zażądano anulowania. Aplikacja zatrzyma zapis na bezpiecznej granicy.', cancelFailed: 'Nie udało się zażądać anulowania: {error}', phase_copying_payload: 'Kopiowanie obrazu', phase_verifying_payload: 'Weryfikacja obrazu', phase_committing_primary_metadata: 'Zapis primary GPT', phase_verifying_primary_metadata: 'Weryfikacja primary GPT', phase_relocating_user: 'Relokacja danych USER', phase_writing_fat_mirrors: 'Zapis obu kopii FAT', phase_committing_backup_gpt: 'Zapis backup GPT', phase_committing_primary_gpt: 'Zapis primary GPT', phase_committing_backup_boot_sector: 'Zapis zapasowego boot sectora', phase_committing_primary_boot_sector: 'Zapis głównego boot sectora', phase_verifying_expanded_user: 'Weryfikacja USER', operationFailed: 'Zadanie zakończyło się błędem. Sprawdź komunikat w kroku Wykonanie.', operationCanceled: 'Zadanie anulowano.', titlebar: { window: 'Okno NANDuNX', minimize: 'Minimalizuj okno', maximize: 'Maksymalizuj lub przywróć okno', close: 'Zamknij okno', waitForTask: 'Poczekaj na zakończenie zadania', windowControlFailed: 'Nie udało się sterować oknem: {error}' },
+  language: 'Język',
+  steps: { label: 'Kroki', setup: 'Ustawienia', review: 'Sprawdzenie', write: 'Zapis' },
+  window: { minimize: 'Minimalizuj', maximize: 'Maksymalizuj lub przywróć', close: 'Zamknij', locked: 'Okno można zamknąć po zakończeniu zapisu' },
+  editions: { windows: 'Windows', linux: 'Linux', docker: 'Docker', web: 'Web' },
+
+  mode: {
+    restore: 'Przywróć',
+    restore_and_expand_user: 'Przywróć i powiększ',
+    expand_user_in_place: 'Tylko powiększ',
+    restoreHint: 'Zapisuje backup na urządzeniu. Rozmiar USER się nie zmienia.',
+    restore_and_expand_userHint: 'Zapisuje backup i oddaje USER całe dodatkowe miejsce.',
+    expand_user_in_placeHint: 'Backup jest już na urządzeniu. USER zajmie wolne miejsce, a dane zostaną.',
+  },
+
+  setup: {
+    title: 'Co chcesz zrobić?',
+    files: 'Pliki',
+    device: 'Urządzenie',
+    backup: 'Backup NAND',
+    backupHintDesktop: 'RAWNAND lub FULL NAND. Jeśli jest podzielony, wskaż pierwszą część.',
+    backupHintWeb: 'RAWNAND lub FULL NAND. Jeśli jest podzielony, zaznacz wszystkie części.',
+    keyset: 'Klucze konsoli',
+    keysetHint: 'prod.keys z tej samej konsoli',
+    keysetHintOptional: 'Opcjonalnie. Sprawdza, czy prod.keys pasuje do backupu.',
+    bootToggle: 'Sprawdź też pliki BOOT0 i BOOT1',
+    bootHint: 'Pliki są tylko sprawdzane. NANDuNX ich nie zapisuje.',
+    choose: 'Wybierz',
+    change: 'Zmień',
+    remove: 'Usuń {name}',
+    parts: 'części: {count}',
+    uploading: 'Przesyłanie: {received} z {total}',
+    uploadingPart: 'część {part} z {parts}',
+    privacy: 'Pliki zostają na komputerze z NANDuNX i znikają po jego zatrzymaniu.',
+    refresh: 'Odśwież',
+    loading: 'Szukam urządzeń…',
+    noDevices: 'Brak urządzeń. Podłącz pamięć i odśwież listę.',
+    readOnly: 'tylko do odczytu',
+    removable: 'wymienne',
+    missing: 'Brakuje: {items}',
+    missingBackup: 'backup',
+    missingKeyset: 'klucze',
+    missingDevice: 'urządzenie',
+    missingBoot: 'drugi plik BOOT',
+    waitUpload: 'Poczekaj na koniec przesyłania.',
+    readOnlyNote: 'Sprawdzanie niczego nie zapisuje.',
+    check: 'Sprawdź',
+    checking: 'Sprawdzam…',
+  },
+
+  map: {
+    system: 'System', user: 'USER', gained: 'Dodane do USER', free: 'Nieużywane',
+  },
+
+  review: {
+    title: { restore: 'Można przywracać', restore_and_expand_user: 'Można przywracać i powiększać', expand_user_in_place: 'Można powiększać', resume: 'Można dokończyć' },
+    userGrows: 'USER urośnie z {from} do {to}.',
+    userStays: 'USER zachowa rozmiar {size}.',
+    overwrite: 'Cała zawartość {device} zostanie skasowana.',
+    keepBackup: 'Dane zostają na miejscu. Zachowaj osobny backup, dopóki nie sprawdzisz wyniku.',
+    resume: 'Poprzednie powiększanie tego urządzenia zostało przerwane. Przeniesiono już {done} z {total} bloków danych, reszta zostanie dokończona.',
+    boot: 'BOOT0 i BOOT1 nie są zapisywane. Jeśli to nowa pamięć, przywróć je potem w Hekate.',
+    confirm: 'Wpisz {path}, aby potwierdzić',
+    back: 'Wróć',
+    start: { restore: 'Skasuj i przywróć', restore_and_expand_user: 'Skasuj, przywróć i powiększ', expand_user_in_place: 'Powiększ USER', resume: 'Dokończ powiększanie' },
+    starting: 'Sprawdzam jeszcze raz…',
+    details: 'Szczegóły techniczne',
+  },
+
+  detail: {
+    device: 'Urządzenie', format: 'Format backupu', image: 'Rozmiar RAWNAND', parts: 'Części backupu', gpt: 'Zapasowy GPT', partitions: 'Partycje',
+    boot: 'BOOT0 / BOOT1', bootSource: { absent: 'brak', embedded: 'w backupie', supplied: 'osobny plik, poprawny' },
+    user: 'Zakres USER', keys: 'Klucze', keysValid: 'pasują do USER', keysNotChecked: 'niesprawdzone',
+    clusters: 'Klastry USER', clustersValue: 'zajęte: {allocated} · wolne: {free} · uszkodzone: {bad}',
+    chains: 'Łańcuchy plików', fat: 'Rozmiar FAT', fatValue: 'sektory: {from} → {to}', shift: 'Przesunięcie danych', sectors: 'sektory: {count}', moved: 'Klastry do przeniesienia',
+  },
+
+  run: {
+    step: { copy: 'Kopiowanie backupu', verify: 'Weryfikacja kopii', move: 'Przenoszenie danych USER', finish: 'Zapis nowego układu', finishPlain: 'Zapis tablicy partycji', check: 'Sprawdzenie wyniku' },
+    amount: '{done} z {total}',
+    minutes: 'zostało około {count} min',
+    seconds: 'została niecała minuta',
+    keepConnected: 'Nie odłączaj urządzenia.',
+    cancel: 'Przerwij',
+    stopping: 'Przerywam…',
+    stopTitle: 'Przerwać zapis?',
+    stopRestore: 'Na urządzeniu zostanie niepełna kopia. Trzeba będzie przywrócić backup od nowa.',
+    stopInPlace: 'Możesz dokończyć później. Do tego czasu nie uruchamiaj konsoli z tą pamięcią.',
+    stopConfirm: 'Przerwij zapis',
+    stopDismiss: 'Kontynuuj',
+    reconnecting: 'Brak odpowiedzi o postępie. Próbuję ponownie…',
+  },
+
+  done: {
+    title: { restore: 'Backup przywrócony', restore_and_expand_user: 'Backup przywrócony, USER powiększony', expand_user_in_place: 'USER powiększony' },
+    verified: 'Zapisano i zweryfikowano {size}.',
+    size: 'USER ma teraz {size}.',
+    bootNext: 'Jeśli to nowa pamięć, przed pierwszym uruchomieniem przywróć BOOT0 i BOOT1 w Hekate.',
+    keepBackup: 'Uruchom konsolę i sprawdź dane, zanim usuniesz backup.',
+    cancelled: 'Przerwano',
+    failed: 'Zapis nie powiódł się',
+    againRestore: 'Na urządzeniu jest niepełna kopia. Przed użyciem przywróć backup jeszcze raz.',
+    againInPlace: 'Nie uruchamiaj jeszcze konsoli z tą pamięcią. Sprawdź urządzenie ponownie, a NANDuNX dokończy od miejsca przerwania.',
+    again: 'Sprawdź ponownie',
+    fresh: 'Nowa operacja',
+  },
+
+  log: {
+    title: 'Dziennik sesji', close: 'Zamknij', empty: 'Jeszcze nic się nie wydarzyło.',
+    checkStarted: 'Rozpoczęto sprawdzanie', checkPassed: 'Sprawdzanie zakończone pomyślnie', checkFailed: 'Sprawdzanie nie powiodło się',
+    startRequested: 'Zlecono zapis', started: 'Rozpoczęto zapis', startFailed: 'Zapis się nie rozpoczął',
+    cancelRequested: 'Zlecono przerwanie', cancelled: 'Przerwano', completed: 'Zakończono i zweryfikowano', failed: 'Zapis nie powiódł się',
+    engine: 'silnik {version}',
+  },
+
+  phase: {
+    copying_payload: 'Kopiowanie backupu', verifying_payload: 'Weryfikacja kopii', committing_primary_metadata: 'Zapis głównego GPT', verifying_primary_metadata: 'Weryfikacja głównego GPT',
+    relocating_user: 'Przenoszenie danych USER', writing_fat_mirrors: 'Zapis obu kopii FAT', committing_backup_gpt: 'Zapis zapasowego GPT', committing_primary_gpt: 'Zapis głównego GPT',
+    committing_backup_boot_sector: 'Zapis zapasowego boot sectora', committing_primary_boot_sector: 'Zapis głównego boot sectora', verifying_expanded_user: 'Sprawdzanie powiększonego USER',
+  },
+
+  errors: {
+    offline: 'NANDuNX nie odpowiada. Sprawdź, czy nadal działa.',
+    request: 'Żądanie nie powiodło się.',
+    upload: 'Przesyłanie nie powiodło się. Wybierz pliki ponownie.',
+    uploadInterrupted: 'Przesyłanie zostało przerwane. Wybierz pliki ponownie.',
+  },
 };
 
-const translations = { en, pl };
-
-pl.verifiedBytes = 'zweryfikowano {value}';
+const catalogs = { en, pl };
+const lookup = (catalog, key) => key.split('.').reduce((value, part) => value?.[part], catalog);
 
 export function translate(locale, key, values = {}) {
-  const message = key.split('.').reduce((value, part) => value?.[part], translations[locale] ?? en)
-    ?? key.split('.').reduce((value, part) => value?.[part], en)
-    ?? key;
-  return String(message).replace(/\{(\w+)\}/g, (_, name) => values[name] ?? `{${name}}`);
+  const message = lookup(catalogs[locale], key) ?? lookup(en, key) ?? key;
+  return message.replace(/\{(\w+)\}/g, (match, name) => values[name] ?? match);
 }
 
 export function initialLocale() {
   try {
-    return locales[window.localStorage.getItem(LOCALE_STORAGE_KEY)] ? window.localStorage.getItem(LOCALE_STORAGE_KEY) : DEFAULT_LOCALE;
+    const stored = window.localStorage.getItem(STORAGE_KEY);
+    return locales[stored] ? stored : DEFAULT_LOCALE;
   } catch {
     return DEFAULT_LOCALE;
   }
 }
 
-// Legacy UI text is converted at the rendering boundary while the operation
-// workflow is progressively moved to the keyed catalog above. Keeping this
-// table separate makes the Polish source text available to translators and
-// avoids coupling locale choice to NAND or device logic.
-const legacyText = {
-  'Przywracanie NAND': 'NAND restore', 'PRZEBIEG': 'WORKFLOW', 'Kroki operacji': 'Operation steps', 'Przygotowanie': 'Preparation', 'Plan i kontrola': 'Plan and checks', 'Wykonanie': 'Execution', 'Tryb, pliki i cel': 'Mode, files and target', 'Sprawdź przed zapisem': 'Review before writing', 'Postęp i wynik': 'Progress and result', 'OPERACJA NA NOŚNIKU': 'STORAGE OPERATION', 'Wybierz sposób pracy, własne pliki i urządzenie docelowe.': 'Choose an operation, your files, and the target device.', 'Sprawdź plan i wykonaj kontrolę odczytową przed zapisem.': 'Review the plan and run read-only checks before writing.', 'Tu zobaczysz postęp, wynik i możliwość anulowania.': 'View progress, results, and the option to cancel here.', 'Wybierz wariant': 'Choose an operation', 'Zwykłe przywrócenie': 'Plain restore', 'Odtwarza backup do docelowego nośnika bez zmiany rozmiaru USER.': 'Restores the backup to the target device without resizing USER.', 'Przywrócenie z rozszerzeniem USER': 'Restore and expand USER', 'USER zajmie dostępną przestrzeń na większym nośniku.': 'USER will use the available space on a larger device.', 'Rozszerz istniejący USER in-place': 'Expand existing USER in place', 'Powiększa USER na podłączonym nośniku. Wymaga osobnego backupu i poprawnego keysetu.': 'Expands USER on the connected device. Requires a separate backup and a valid keyset.', 'Dodaj pliki do bieżącej sesji': 'Add files to this session', 'Backup NAND': 'NAND backup', 'Wymagany do rozszerzenia USER; pozostaje tylko w tej sesji.': 'Required to expand USER; retained only for this session.', 'Opcjonalny przy zwykłym odtworzeniu; niezbędny później do operacji na USER.': 'Optional for plain restore; required later for USER operations.', 'Wybierz plik': 'Choose file', 'W wersji WWW upload jest przechowywany wyłącznie w prywatnym katalogu tymczasowym procesu i usuwany po jego zakończeniu.': 'In the Web edition, uploads are kept only in the process-private temporary directory and removed when it exits.', 'Wybierz nośnik docelowy': 'Choose the target device', 'Odczytywanie urządzeń…': 'Reading devices…', 'Wybierz urządzenie blokowe': 'Choose a block device', 'tylko odczyt': 'read-only', 'Odśwież': 'Refresh', 'Plan i kontrola nie zapisują danych na urządzeniu.': 'Planning and checks do not write data to the device.', 'Przygotowywanie…': 'Preparing…', 'Przygotuj plan →': 'Prepare plan →', 'Plan gotowy': 'Plan ready', 'Cel': 'Target', 'Stan': 'Status', 'Następnie sprawdź pliki i urządzenie bez zapisu.': 'Next, check the files and device without writing.', 'Trwa kontrola…': 'Checking…', 'Sprawdź pliki i urządzenie': 'Check files and device', 'Kontrola odczytowa zakończona': 'Read-only check complete', 'Pliki i układ USER są poprawne': 'Files and USER layout are valid', 'Nośnik docelowy:': 'Target device:', 'Format źródła': 'Source format', 'Obraz źródłowy': 'Source image', 'Części backupu': 'Backup parts', 'Partycje GPT': 'GPT partitions', 'Nowa geometria FAT32': 'New FAT32 geometry', 'Relokacje': 'Relocations', 'Potwierdź cel, wpisując': 'Confirm the target by typing', 'Rozpocznij rozszerzanie USER': 'Start USER expansion', 'Rozpocznij zwykłe odtwarzanie': 'Start plain restore', 'Rozpocznij przywracanie i rozszerzanie': 'Start restore and expansion', 'ZADANIE': 'TASK', 'Zadanie nie zostało jeszcze uruchomione.': 'The task has not started yet.', 'Zadanie zatrzymane': 'Task stopped', 'Anuluj zadanie': 'Cancel task', 'BIEŻĄCE ZADANIE': 'CURRENT TASK', 'W toku': 'Running', 'Zakończone': 'Completed', 'Błąd': 'Failed', 'Bezczynne': 'Idle', 'Brak aktywnego zadania': 'No active task', 'Dziennik sesji': 'Session log', 'wpisów': 'entries', 'Tu pojawią się zdarzenia z bieżącej sesji: kontrola, etapy zapisu i wynik.': 'Events from this session will appear here: checks, write phases, and the result.', 'Zamknij okno': 'Close window', 'Minimalizuj okno': 'Minimize window', 'Maksymalizuj lub przywróć okno': 'Maximize or restore window', 'Poczekaj na zakończenie zadania': 'Wait for the task to finish',
-};
-
-legacyText.Język = 'Language';
-
-export function localizeLegacyContent(root, locale) {
-  const pairs = locale === 'pl' ? Object.fromEntries(Object.entries(legacyText).map(([plText, enText]) => [enText, plText])) : legacyText;
-  const replace = (value) => pairs[value] ?? value;
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  const nodes = [];
-  while (walker.nextNode()) nodes.push(walker.currentNode);
-  nodes.forEach((node) => { const value = node.nodeValue; const trimmed = value.trim(); if (pairs[trimmed]) node.nodeValue = value.replace(trimmed, replace(trimmed)); });
-  root.querySelectorAll('[aria-label],[title],[placeholder]').forEach((element) => ['aria-label', 'title', 'placeholder'].forEach((attribute) => { if (element.hasAttribute(attribute)) element.setAttribute(attribute, replace(element.getAttribute(attribute))); }));
+export function rememberLocale(locale) {
+  try { window.localStorage.setItem(STORAGE_KEY, locale); } catch { /* Storage is optional. */ }
 }
