@@ -14,7 +14,7 @@ The README explains how to use NANDuNX. This document contains source-build requ
 | `docs/TRANSAKCJA_ZAPISU.md` | Write phases and recovery |
 | `docs/RELEASES.md` | Release builds and runner requirements |
 
-The desktop and Web UI icon comes from `src-tauri/icons/source.png`. Generate Tauri icon sizes with `npm exec tauri icon -- src-tauri/icons/source.png -o src-tauri/icons`; the Web UI uses `public/nandunx-icon.png`.
+The desktop and Web UI icon comes from `src-tauri/icons/source.svg`. Generate Tauri icon sizes with `npm exec tauri icon -- src-tauri/icons/source.svg -o src-tauri/icons`; the Web UI uses `public/nandunx-icon.png`.
 
 ## Requirements and local builds
 
